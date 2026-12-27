@@ -105,6 +105,12 @@ Need deeper database, Kubernetes, Next.js App Router, billing, data-warehouse, o
 
 ---
 
+
+## Technical Deep Dives
+
+- [Why 90% of Retail Backtests Fail Live on NSE & Options: Lookahead Bias, 15-bps Slippage, and Quarter-Kelly Math](docs/nse-slippage-quarter-kelly-audit.md) (`paper_only: true`, runnable Python verification)
+- [4 Production Incidents That Cost Us Hours (and Thousands) - and the Zero-Dependency Offline CLIs We Built to Catch Them Before Deploy](docs/4-production-incidents-offline-clis.md) (BigQuery, Postgres locks, Supabase RLS, Stripe webhooks)
+
 ## License
 
 MIT License. See [LICENSE](./LICENSE).
