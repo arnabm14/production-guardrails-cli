@@ -423,15 +423,6 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
     for act in report["remediation_actions"]:
         lines.append(f"- {act}")
-    lines += [
-        "",
-        "## Next-Step RUO Resources",
-        "- Free zero-upload browser checker: https://cellgemma-lab.pages.dev/#leak-checker",
-        "- Compare & sample PDF: https://cellgemma-lab.pages.dev/compare",
-        "- BioShield PubChem/openFDA RUO screener ($15 list price): https://www.agensi.io/skills/bioshield-live-pubchem-openfda-drug-safety-screener",
-        "- ZeroStack Production Guardrails Suite (4 skills, $39): https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills",
-        "- 1:1 Pipeline Review (Rs 199 / 30 min, TopMate): https://topmate.io/arnab14/2478561",
-    ]
     return "\n".join(lines) + "\n"
 
 

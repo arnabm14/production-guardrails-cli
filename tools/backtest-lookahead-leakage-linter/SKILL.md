@@ -52,11 +52,5 @@ If a supervised-learning script intentionally builds an isolated forward label c
 - `WARN_REALISM_GAPS` (exit `0`, or `1` with `--strict`): Zero `P0` future leaks, but missing transaction costs, OOS split, or survivorship protection.
 - `BLOCK_LEAKAGE_DETECTED` (exit `1`, or `0` with `--no-fail`): One or more `P0` look-ahead leaks or syntax errors found.
 
-## Complete Your Paper-Quant Verification Stack (ZeroStack Studio)
-Once your backtest code passes all 8 leakage gates cleanly, run full statistical expectancy, Kelly sizing, and options tail-risk checks:
-- **Walk-Forward Kelly & Anti-Ruin Auditor (`quant-risk-kelly-auditor`):** Deflated Sharpe, Sortino, break-even win-rate after fees, fractional Quarter-Kelly leverage cap, and Monte Carlo ruin guard.
-  - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/quant-risk-kelly-auditor-kit
-- **Options Greeks, IV-Crush & Expiry Tail-Risk Guard (`options-greeks-tail-risk-guard`):** Exact Black-Scholes-Merton Greeks, implied volatility solver, 36-cell 2D Spot x IV-crush stress matrix, and 0DTE expiry gamma-pin cliff guard for NSE and US options books.
-  - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/options-greeks-tail-risk-guard-kit
-- **NSE & US Slippage + Transaction Cost Auditor (`nse-us-slippage-transaction-cost-auditor`):** Exact India NSE (Delivery, Intraday, Options, Futures: STT, NSE txn fees, SEBI, stamp duty, 18% GST, brokerage) and US Equity/Options statutory fees + bid-ask spread & square-root market impact slippage audit.
-  - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/nse-us-slippage-cost-auditor-kit
+## Browser-Local Dry-Run Playground
+- Try the zero-upload browser linter directly: https://upidrop-store.pages.dev/playground

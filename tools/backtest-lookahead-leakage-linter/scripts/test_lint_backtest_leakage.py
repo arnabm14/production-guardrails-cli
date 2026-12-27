@@ -111,14 +111,14 @@ class TestBacktestLookaheadLeakageLinter(unittest.TestCase):
             self.assertEqual(rep["verdict"], "BLOCK_LEAKAGE_DETECTED")
             self.assertEqual(rep["summary"]["p0_leakage_findings"], 2)
 
-    def test_10_markdown_report_contains_gates_and_suite_links(self) -> None:
+    def test_10_markdown_report_contains_gates_and_remediation(self) -> None:
         rep = audit_target(str(ROOT / "examples" / "leaky_momentum_backtest.py"))
         md = render_markdown_report(rep)
         self.assertEqual(rep["verdict"], "BLOCK_LEAKAGE_DETECTED")
         self.assertIn("paper_only: true", md)
         self.assertIn("no_future_shift_leak", md)
-        self.assertIn("quant-risk-kelly-auditor", md)
-        self.assertIn("options-greeks-tail-risk-guard", md)
+        self.assertIn("## 3. Remediation Checklist", md)
+        self.assertNotIn("agensi.io", md)
         self.assertNotIn("\u2014", md)
         self.assertNotIn("\u2013", md)
 

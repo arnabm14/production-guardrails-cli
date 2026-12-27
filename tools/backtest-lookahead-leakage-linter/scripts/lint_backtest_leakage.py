@@ -522,12 +522,11 @@ def render_markdown_report(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 3. Next Verification Steps (ZeroStack Quant Suite)",
-            "- **Walk-Forward Kelly & Anti-Ruin Audit:** `quant-risk-kelly-auditor` (Agensi.io: https://www.agensi.io/skills/quant-risk-kelly-auditor | UpiDrop INR: https://upidrop-store.pages.dev/p/quant-risk-kelly-auditor-kit)",
-            "- **Options Greeks, IV-Crush & 0DTE Tail-Risk Audit:** `options-greeks-tail-risk-guard` (Agensi.io: https://www.agensi.io/skills/options-greeks-iv-crush-expiry-tail-risk-guard | UpiDrop INR: https://upidrop-store.pages.dev/p/options-greeks-tail-risk-guard-kit)",
-            "- **NSE & US Slippage + Transaction Cost Audit:** `nse-us-slippage-transaction-cost-auditor` (Agensi.io: https://www.agensi.io/skills/nse-us-slippage-transaction-cost-auditor | UpiDrop INR: https://upidrop-store.pages.dev/p/nse-us-slippage-cost-auditor-kit)",
-            "- **Full 3-Skill Quant Risk, Options & Slippage Suite (Save 31%, $29):** https://www.agensi.io/bundles/full-quant-risk-options-slippage-cost-suite-3-skills",
-            "- **2-Skill Quant & Options Risk Bundle (Save 30%, $21):** https://www.agensi.io/bundles/quant-options-tail-risk-audit-bundle-2-skills",
+            "## 3. Remediation Checklist",
+            "- Shift signal and execution series by at least 1 bar (`shift(1)`) so decisions only use prior-close information.",
+            "- Fit scalers, imputers, and normalizers strictly inside each training fold or causal rolling window.",
+            "- Replace backward-fill (`bfill`) and centered rolling windows (`center=True`) with forward-fill and trailing windows.",
+            "- Model brokerage, exchange fees, and realistic slippage in out-of-sample walk-forward evaluation (`paper_only: true`).",
         ]
     )
     return "\n".join(lines) + "\n"

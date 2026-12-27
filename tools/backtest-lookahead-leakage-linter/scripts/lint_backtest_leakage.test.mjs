@@ -122,15 +122,15 @@ test('9. Scans a directory recursively across multiple .py files and skips __pyc
   }
 });
 
-test('10. Renders Markdown report with paper_only: true, 8 gates, and paid quant suite links', () => {
+test('10. Renders Markdown report with paper_only: true, 8 gates, and remediation checklist', () => {
   const samplePath = path.resolve('examples/leaky_momentum_backtest.py');
   const rep = auditTarget(samplePath);
   const md = renderMarkdownReport(rep);
   assert.equal(rep.verdict, 'BLOCK_LEAKAGE_DETECTED');
   assert.ok(md.includes('paper_only: true'));
   assert.ok(md.includes('no_future_shift_leak'));
-  assert.ok(md.includes('quant-risk-kelly-auditor'));
-  assert.ok(md.includes('options-greeks-tail-risk-guard'));
+  assert.ok(md.includes('## 3. Remediation Checklist'));
+  assert.equal(md.includes('agensi.io'), false);
   assert.equal(md.includes('\u2014'), false);
   assert.equal(md.includes('\u2013'), false);
 });

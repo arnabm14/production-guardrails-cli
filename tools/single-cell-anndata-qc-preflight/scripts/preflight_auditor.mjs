@@ -287,12 +287,6 @@ export function renderMarkdown(report) {
     "## Remediation Actions"
   ];
   report.remediation_actions.forEach((a) => lines.push(`- ${a}`));
-  lines.push("");
-  lines.push("## Next-Step RUO Resources");
-  lines.push("- Free zero-upload browser checker: https://cellgemma-lab.pages.dev/#leak-checker");
-  lines.push("- BioShield PubChem/openFDA RUO screener ($15 list price): https://www.agensi.io/skills/bioshield-live-pubchem-openfda-drug-safety-screener");
-  lines.push("- ZeroStack Production Guardrails Suite (4 skills, $39): https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills");
-  lines.push("- 1:1 Pipeline Review (Rs 199 / 30 min, TopMate): https://topmate.io/arnab14/2478561");
   return lines.join("\n") + "\n";
 }
 
