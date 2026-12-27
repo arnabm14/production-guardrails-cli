@@ -51,7 +51,4 @@ node scripts/preflight_secrets.test.mjs
 ```
 
 ## Full Security & Cloud Guardrails by ZeroStack Studio
-Built by Arnab Mondal (https://www.agensi.io/creators/arnab-mondal):
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills - $24, Save 43%):** GCP BigQuery Cost & IAM Guard + dbt Warehouse Cost Auditor + Supabase & Next.js RLS Auditor + VoiceProof Ed25519 Seal -> https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- **Supabase & Next.js RLS Security Auditor ($12 -> $9 launch deal):** https://www.agensi.io/skills/supabase-nextjs-rls-auditor
 - **1:1 Cloud & Security Architecture Review (Rs 199 on TopMate):** https://topmate.io/arnab14/2478561

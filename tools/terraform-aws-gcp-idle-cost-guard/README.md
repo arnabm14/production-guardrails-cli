@@ -35,7 +35,4 @@ node scripts/audit_terraform_cost.test.mjs
 ```
 
 ## Go Deeper With ZeroStack Cloud & Data Guardrails
-Built by Arnab Mondal (https://www.agensi.io/creators/arnab-mondal):
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills - $24, Save 43%):** GCP BigQuery Cost & IAM Guard + dbt Warehouse Cost Auditor + Supabase & Next.js RLS Auditor + VoiceProof -> https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- **GCP BigQuery Cost & IAM Guard ($9 -> $7 launch deal):** https://www.agensi.io/skills/gcp-bigquery-cost-guard
 - **Book a 1:1 Cloud Cost & Architecture Review (Rs 199 on TopMate):** https://topmate.io/arnab14/2478561

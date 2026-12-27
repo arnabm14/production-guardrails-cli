@@ -61,6 +61,4 @@ node scripts/audit_pyspark.test.mjs
 ```
 
 ## Full Data & Cloud Engineering Guardrails by ZeroStack Studio
-Built by Arnab Mondal (https://www.agensi.io/creators/arnab-mondal):
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills - $24, Save 43%):** GCP BigQuery Cost & IAM Guard ($7 deal) + dbt Warehouse Cost Auditor ($7 deal) + Supabase & Next.js RLS Auditor ($9 deal) + VoiceProof Ed25519 Seal ($9 deal) -> https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
 - **1:1 Data Engineering & Cloud Architecture Review (Rs 199 on TopMate):** https://topmate.io/arnab14/2478561

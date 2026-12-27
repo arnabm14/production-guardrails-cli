@@ -24,9 +24,6 @@ node scripts/audit_llm_cost.mjs --generate-safe-wrapper --lang py
 node scripts/audit_llm_cost.test.mjs
 ```
 
-## Upgrade Your Production Guardrails
-- Cloud, Data & Security Dev Guardrails Bundle (4 Skills, $24 - Save 43%): https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- Full-Stack SaaS Billing, DB & RLS Security Bundle (3 Skills, $19 - Save 37%): https://www.agensi.io/bundles/full-stack-saas-billing-db-rls-security-bundle-3-skills
-- ZeroStack Production Guardrails Suite (4 Skills, $39 - Save 36%): https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills
-- All ZeroStack Skills: https://www.agensi.io/creators/arnab-mondal
-- Book a 1:1 Cost & Architecture Audit (Rs 199): https://topmate.io/arnab14
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

@@ -38,7 +38,6 @@ node scripts/lint_gha_docker.mjs . --json --fail-on-p0
 node scripts/lint_gha_docker.test.mjs
 ```
 
-## Upgrade Your Full Stack with ZeroStack Guardrail Bundles
-Built by Arnab Mondal at ZeroStack Studio (https://www.agensi.io/creators/arnab-mondal):
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills - $24, Save 43%):** GCP BigQuery Cost & IAM Guard + dbt Warehouse Cost Auditor + Supabase & Next.js RLS Security Auditor + VoiceProof Ed25519 Audio Seal -> https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- **ZeroStack Production Guardrails Suite (4 Skills - $39, Save 36%):** MediPulse Voice ER + BioShield Drug Safety Screener + Bechna Sealed-Floor Negotiator + VoiceProof -> https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

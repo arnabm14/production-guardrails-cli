@@ -24,9 +24,6 @@ node scripts/audit_aws_s3_iam.mjs --generate-safe-s3 --format cfn --name prod-da
 node scripts/audit_aws_s3_iam.test.mjs
 ```
 
-## Upgrade Your Production Guardrails
-- Cloud, Data & Security Dev Guardrails Bundle (4 Skills, $24 - Save 43%): https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- Full-Stack SaaS Billing, DB & RLS Security Bundle (3 Skills, $19 - Save 37%): https://www.agensi.io/bundles/full-stack-saas-billing-db-rls-security-bundle-3-skills
-- ZeroStack Production Guardrails Suite (4 Skills, $39 - Save 36%): https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills
-- All ZeroStack Skills: https://www.agensi.io/creators/arnab-mondal
-- Book a 1:1 Security & Cost Review (Rs 199): https://topmate.io/arnab14
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

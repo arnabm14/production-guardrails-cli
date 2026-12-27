@@ -59,7 +59,6 @@ Verify all 12 offline unit tests:
 node scripts/lint_gha_docker.test.mjs
 ```
 
-## More Zero-Dependency Guardrail Skills by ZeroStack Studio
-If this free linter saved you from a CI supply-chain leak or surprise bill, check out our full production guardrail bundles on Agensi:
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills - Save 43%, $24):** BigQuery Cost & IAM Guard + dbt Warehouse Cost Auditor + Supabase & Next.js RLS Security Auditor + VoiceProof Ed25519 Seal (`https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills`)
-- **ZeroStack Production Guardrails Suite (4 Skills - Save 36%, $39):** MediPulse Voice ER + BioShield PubChem/openFDA + Bechna Sealed-Floor Negotiator + VoiceProof (`https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills`)
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

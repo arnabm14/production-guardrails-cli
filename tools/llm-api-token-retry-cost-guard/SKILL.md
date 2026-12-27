@@ -66,11 +66,6 @@ Verify all 12 offline unit tests:
 node scripts/audit_llm_cost.test.mjs
 ```
 
-## Production Guardrail Bundles & 1:1 Reviews (ZeroStack Studio)
-
-Pair this free token-spend preflight with our full production safety bundles:
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills, Save $18 / 43%):** https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- **Full-Stack SaaS Billing, DB & RLS Security Bundle (3 Skills, Save $11 / 37%):** https://www.agensi.io/bundles/full-stack-saas-billing-db-rls-security-bundle-3-skills
-- **ZeroStack Production Guardrails Suite (4 Skills, Save $22 / 36%):** https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills
-- **Full Creator Catalog (20 Skills):** https://www.agensi.io/creators/arnab-mondal
-- **1:1 Cost & Architecture Review (Rs 199):** https://topmate.io/arnab14
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

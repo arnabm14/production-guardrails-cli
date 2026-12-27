@@ -55,13 +55,8 @@ If a supervised-learning script intentionally builds an isolated forward label c
 ## Complete Your Paper-Quant Verification Stack (ZeroStack Studio)
 Once your backtest code passes all 8 leakage gates cleanly, run full statistical expectancy, Kelly sizing, and options tail-risk checks:
 - **Walk-Forward Kelly & Anti-Ruin Auditor (`quant-risk-kelly-auditor`):** Deflated Sharpe, Sortino, break-even win-rate after fees, fractional Quarter-Kelly leverage cap, and Monte Carlo ruin guard.
-  - Agensi.io (USD): https://www.agensi.io/skills/quant-risk-kelly-auditor
   - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/quant-risk-kelly-auditor-kit
 - **Options Greeks, IV-Crush & Expiry Tail-Risk Guard (`options-greeks-tail-risk-guard`):** Exact Black-Scholes-Merton Greeks, implied volatility solver, 36-cell 2D Spot x IV-crush stress matrix, and 0DTE expiry gamma-pin cliff guard for NSE and US options books.
-  - Agensi.io (USD): https://www.agensi.io/skills/options-greeks-iv-crush-expiry-tail-risk-guard
   - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/options-greeks-tail-risk-guard-kit
 - **NSE & US Slippage + Transaction Cost Auditor (`nse-us-slippage-transaction-cost-auditor`):** Exact India NSE (Delivery, Intraday, Options, Futures: STT, NSE txn fees, SEBI, stamp duty, 18% GST, brokerage) and US Equity/Options statutory fees + bid-ask spread & square-root market impact slippage audit.
-  - Agensi.io (USD): https://www.agensi.io/skills/nse-us-slippage-transaction-cost-auditor
   - UpiDrop (INR UPI): https://upidrop-store.pages.dev/p/nse-us-slippage-cost-auditor-kit
-- **Save 31% with the Full 3-Skill Quant Risk, Options & Slippage Suite ($29):** https://www.agensi.io/bundles/full-quant-risk-options-slippage-cost-suite-3-skills
-- **Save 30% with the 2-Skill Quant & Options Bundle ($21):** https://www.agensi.io/bundles/quant-options-tail-risk-audit-bundle-2-skills

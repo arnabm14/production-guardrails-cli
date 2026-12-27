@@ -30,18 +30,6 @@ node --test scripts/lint_backtest_leakage.test.mjs
 python -m unittest discover -s scripts -p "test_*.py" -v
 ```
 
-## Companion Paid Quant Risk Skills (ZeroStack Studio)
-- **Quant Risk & Kelly Auditor:** Walk-forward expectancy, Deflated Sharpe, Quarter-Kelly sizing, and Monte Carlo anti-ruin gates.
-  - Agensi.io: https://www.agensi.io/skills/quant-risk-kelly-auditor
-  - UpiDrop (INR): https://upidrop-store.pages.dev/p/quant-risk-kelly-auditor-kit
-- **Options Greeks, IV-Crush & Expiry Tail-Risk Guard:** Zero-dependency BSM Greeks, IV solver, 2D Spot x IV-crush stress matrix, and 0DTE gamma-pin cliff guard for NSE and US options books.
-  - Agensi.io: https://www.agensi.io/skills/options-greeks-iv-crush-expiry-tail-risk-guard
-  - UpiDrop (INR): https://upidrop-store.pages.dev/p/options-greeks-tail-risk-guard-kit
-- **NSE & US Slippage + Transaction Cost Auditor:** Deterministic India NSE + US statutory fees, bid-ask spread, square-root market impact, and post-cost break-even win-rate audit.
-  - Agensi.io: https://www.agensi.io/skills/nse-us-slippage-transaction-cost-auditor
-  - UpiDrop (INR): https://upidrop-store.pages.dev/p/nse-us-slippage-cost-auditor-kit
-- **Full 3-Skill Quant Risk, Options & Slippage Suite (Save 31%, $29):** https://www.agensi.io/bundles/full-quant-risk-options-slippage-cost-suite-3-skills
-- **2-Skill Quant & Options Bundle (Save 30%, $21):** https://www.agensi.io/bundles/quant-options-tail-risk-audit-bundle-2-skills
-
-## License
-MIT License. Educational and paper-trading backtest hygiene tooling only; not investment advice.
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli

@@ -103,7 +103,6 @@ Need deeper database, Kubernetes, Next.js App Router, billing, data-warehouse, o
 
 - **Primary 0%-Fee Storefront (All 23 Skills + 5 INR Bundles):** https://upidrop-store.pages.dev/
 - **Book a 1:1 Architecture, Cloud Cost & Security Review (Rs 199):** https://topmate.io/arnab14
-- *(Non-India USD fallback mirror: [agensi.io/creators/arnab-mondal](https://www.agensi.io/creators/arnab-mondal))*
 
 ---
 

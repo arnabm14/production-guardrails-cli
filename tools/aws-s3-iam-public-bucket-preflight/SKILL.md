@@ -66,11 +66,6 @@ Verify all 12 offline unit tests:
 node scripts/audit_aws_s3_iam.test.mjs
 ```
 
-## Production Guardrail Bundles & 1:1 Reviews (ZeroStack Studio)
-
-Pair this free AWS S3 & IAM preflight with our full cloud, database, and billing guardrail bundles:
-- **Cloud, Data & Security Dev Guardrails Bundle (4 Skills, Save $18 / 43%):** https://www.agensi.io/bundles/cloud-data-security-dev-guardrails-bundle-4-skills
-- **Full-Stack SaaS Billing, DB & RLS Security Bundle (3 Skills, Save $11 / 37%):** https://www.agensi.io/bundles/full-stack-saas-billing-db-rls-security-bundle-3-skills
-- **ZeroStack Production Guardrails Suite (4 Skills, Save $22 / 36%):** https://www.agensi.io/bundles/zerostack-production-guardrails-suite-4-skills
-- **Full Creator Catalog (23 Skills):** https://www.agensi.io/creators/arnab-mondal
-- **1:1 Cloud Security & Cost Review (Rs 199):** https://topmate.io/arnab14
+## More Offline Guardrails
+- Interactive Browser-Local Dry-Run Playground: https://upidrop-store.pages.dev/playground
+- Full MIT CLI Suite: https://github.com/arnabm14/production-guardrails-cli
