@@ -65,8 +65,7 @@ class TestPreflightAuditor(unittest.TestCase):
             self.assertEqual(payload["status"], "FLAGS_FOUND")
             md = out_md.read_text(encoding="utf-8")
             self.assertIn("https://cellgemma-lab.pages.dev/#leak-checker", md)
-            self.assertIn("bioshield-live-pubchem-openfda-drug-safety-screener", md)
-            self.assertIn("zerostack-production-guardrails-suite-4-skills", md)
+            self.assertNotIn("agensi.io", md)
             self.assertNotIn("\u2013", md)
             self.assertNotIn("\u2014", md)
 

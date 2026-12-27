@@ -423,6 +423,11 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
     for act in report["remediation_actions"]:
         lines.append(f"- {act}")
+    lines += [
+        "",
+        "## Browser-Local Checker (Free, Zero-Upload)",
+        "- https://cellgemma-lab.pages.dev/#leak-checker",
+    ]
     return "\n".join(lines) + "\n"
 
 

@@ -62,7 +62,7 @@ test("CLI writes clean JSON and Markdown funnel report without em/en dashes", ()
     const md = fs.readFileSync(outMd, "utf8");
     assert.equal(parsed.status, "FLAGS_FOUND");
     assert.ok(md.includes("https://cellgemma-lab.pages.dev/#leak-checker"));
-    assert.ok(md.includes("zerostack-production-guardrails-suite-4-skills"));
+    assert.ok(!md.includes("agensi.io"));
     assert.ok(!/[\u2013\u2014]/.test(md));
   } finally {
     fs.rmSync(td, { recursive: true, force: true });

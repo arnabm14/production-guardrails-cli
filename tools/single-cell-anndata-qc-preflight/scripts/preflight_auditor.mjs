@@ -287,6 +287,9 @@ export function renderMarkdown(report) {
     "## Remediation Actions"
   ];
   report.remediation_actions.forEach((a) => lines.push(`- ${a}`));
+  lines.push("");
+  lines.push("## Browser-Local Checker (Free, Zero-Upload)");
+  lines.push("- https://cellgemma-lab.pages.dev/#leak-checker");
   return lines.join("\n") + "\n";
 }
 
