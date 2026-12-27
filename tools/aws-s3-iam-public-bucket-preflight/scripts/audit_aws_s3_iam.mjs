@@ -22,12 +22,46 @@ const IGNORE_DIRS = new Set([
   '__pycache__',
 ]);
 
-function lineNumberAt(text, index) {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i++) {
-    if (text.charCodeAt(i) === 10) line++;
-  }
-  return line;
+const REPO_TF_PAB_RE = /resource\s+"aws_s3_bucket_public_access_block"/i;
+const REPO_TF_ENC_RE = /resource\s+"aws_s3_bucket_server_side_encryption_configuration"/i;
+const REPO_TF_VER_RE = /resource\s+"aws_s3_bucket_versioning"/i;
+const REPO_TF_SSL_RE = /aws:SecureTransport["']?\s*[:=\s\[]+["']?false/i;
+const REPO_TF_DENY_RE = /Deny/i;
+const REPO_TF_MPU_RE = /abort_incomplete_multipart_upload/i;
+const ACK_RE = /s3-guard-ack/i;
+const PUBLIC_ACL_RE = /(?:acl\s*=\s*["'](?:public-read|public-read-write|authenticated-read)["']|AccessControl\s*:\s*["']?(?:PublicRead|PublicReadWrite|AuthenticatedRead)["']?|publicReadAccess\s*:\s*true|public_read_access\s*=\s*True)/g;
+const DISABLED_PAB_RE = /(?:block_public_acls|block_public_policy|ignore_public_acls|restrict_public_buckets|BlockPublicAcls|BlockPublicPolicy|IgnorePublicAcls|RestrictPublicBuckets)\s*[:=]\s*(?:false|False)\b/g;
+const ALLOW_WILDCARD_PRINCIPAL_RE = /(?:Effect["']?\s*[:=]\s*["']?Allow["']?[\s\S]{0,300}?Principal["']?\s*[:=]\s*(?:\{[\s\S]{0,80}?AWS["']?\s*[:=]\s*["']\*["'][\s\S]{0,40}?\}|["']\*["'])|Principal["']?\s*[:=]\s*(?:\{[\s\S]{0,80}?AWS["']?\s*[:=]\s*["']\*["'][\s\S]{0,40}?\}|["']\*["'])[\s\S]{0,300}?Effect["']?\s*[:=]\s*["']?Allow["']?)/g;
+const IAM_WILDCARD_RE = /(?:Effect["']?\s*[:=]\s*["']?Allow["']?[\s\S]{0,360}?(?:Action|actions)["']?\s*[:=]\s*[\[\s"'\n-]*(?:\*|iam:\*|s3:\*)["'][\s\S]{0,240}?(?:Resource|resources)["']?\s*[:=]\s*[\[\s"'\n-]*\*["']|(?:Action|actions)["']?\s*[:=]\s*[\[\s"'\n-]*(?:\*|iam:\*|s3:\*)["'][\s\S]{0,240}?(?:Resource|resources)["']?\s*[:=]\s*[\[\s"'\n-]*\*["'])/g;
+const ASSUME_ROLE_RE = /AssumeRole/i;
+const CONDITION_RE = /\bCondition\b|condition\s*\{/i;
+const EFFECT_DENY_RE = /Effect["']?\s*[:=]\s*["']?Deny["']?/i;
+const TF_BUCKET_RE = /resource\s+"aws_s3_bucket"\s+"([^"]+)"/g;
+const CFN_BUCKET_RE = /Type\s*:\s*["']?AWS::S3::Bucket(?![A-Za-z])["']?/g;
+const CDK_BUCKET_RE = /\b(?:new\s+s3\.Bucket|s3\.Bucket)\s*\(/g;
+
+function createLineLocator(text) {
+  let offsets = null;
+  return (index) => {
+    if (offsets === null) {
+      offsets = [0];
+      let pos = 0;
+      while (true) {
+        const nl = text.indexOf('\n', pos);
+        if (nl === -1) break;
+        offsets.push(nl + 1);
+        pos = nl + 1;
+      }
+    }
+    let lo = 0;
+    let hi = offsets.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      if (offsets[mid] <= index) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return hi + 1;
+  };
 }
 
 function collectInfraFiles(targetPath) {
@@ -53,30 +87,42 @@ export function auditAwsString(content, filePath = 'main.tf') {
 
 export function auditAwsCollection(files) {
   const findings = [];
-  const allJoined = files.map((f) => f.content).join('\n');
 
-  const repoHasTfPab = /resource\s+"aws_s3_bucket_public_access_block"/i.test(allJoined);
-  const repoHasTfEnc = /resource\s+"aws_s3_bucket_server_side_encryption_configuration"/i.test(allJoined);
-  const repoHasTfVer = /resource\s+"aws_s3_bucket_versioning"/i.test(allJoined);
-  const repoHasTfSslDeny = /aws:SecureTransport["']?\s*[:=\s\[]+["']?false/i.test(allJoined) && /Deny/i.test(allJoined);
-  const repoHasTfMpu = /abort_incomplete_multipart_upload/i.test(allJoined);
+  // Short-circuit repo posture flags without allocating a multi-MB joined string
+  let repoHasTfPab = false;
+  let repoHasTfEnc = false;
+  let repoHasTfVer = false;
+  let repoHasTfSsl = false;
+  let repoHasTfDeny = false;
+  let repoHasTfMpu = false;
+  for (let i = 0; i < files.length; i++) {
+    const c = files[i].content;
+    if (!repoHasTfPab && c.includes('aws_s3_bucket_public_access_block') && REPO_TF_PAB_RE.test(c)) repoHasTfPab = true;
+    if (!repoHasTfEnc && c.includes('aws_s3_bucket_server_side_encryption_configuration') && REPO_TF_ENC_RE.test(c)) repoHasTfEnc = true;
+    if (!repoHasTfVer && c.includes('aws_s3_bucket_versioning') && REPO_TF_VER_RE.test(c)) repoHasTfVer = true;
+    if (!repoHasTfSsl && REPO_TF_SSL_RE.test(c)) repoHasTfSsl = true;
+    if (!repoHasTfDeny && REPO_TF_DENY_RE.test(c)) repoHasTfDeny = true;
+    if (!repoHasTfMpu && REPO_TF_MPU_RE.test(c)) repoHasTfMpu = true;
+    if (repoHasTfPab && repoHasTfEnc && repoHasTfVer && repoHasTfSsl && repoHasTfDeny && repoHasTfMpu) break;
+  }
+  const repoHasTfSslDeny = repoHasTfSsl && repoHasTfDeny;
 
   let s3BucketsScanned = 0;
 
   for (const { filePath, content } of files) {
-    const ext = path.extname(filePath).toLowerCase();
-    const hasAck = /s3-guard-ack/i.test(content);
+    const hasAck = content.includes('s3-guard-ack') || ACK_RE.test(content);
+    const lineAt = createLineLocator(content);
 
     // 1. Public S3 ACLs (Terraform, CloudFormation, CDK)
-    const publicAclRe = /(?:acl\s*=\s*["'](?:public-read|public-read-write|authenticated-read)["']|AccessControl\s*:\s*["']?(?:PublicRead|PublicReadWrite|AuthenticatedRead)["']?|publicReadAccess\s*:\s*true|public_read_access\s*=\s*True)/g;
-    let m;
-    while ((m = publicAclRe.exec(content)) !== null) {
-      if (!hasAck) {
+    if (!hasAck && (content.includes('public') || content.includes('Public'))) {
+      PUBLIC_ACL_RE.lastIndex = 0;
+      let m;
+      while ((m = PUBLIC_ACL_RE.exec(content)) !== null) {
         findings.push({
           ruleId: 'AWS_S3_PUBLIC_ACL',
           severity: 'P0',
           file: filePath,
-          line: lineNumberAt(content, m.index),
+          line: lineAt(m.index),
           message: `Public S3 ACL or public read access enabled (${m[0]}).`,
           fix: 'Remove public ACLs (`acl = "private"`, `publicReadAccess: false`) and serve public assets through CloudFront Origin Access Control (OAC).',
         });
@@ -84,14 +130,15 @@ export function auditAwsCollection(files) {
     }
 
     // 3. Explicit BlockPublicAccess flag disabled
-    const disabledPabRe = /(?:block_public_acls|block_public_policy|ignore_public_acls|restrict_public_buckets|BlockPublicAcls|BlockPublicPolicy|IgnorePublicAcls|RestrictPublicBuckets)\s*[:=]\s*(?:false|False)\b/g;
-    while ((m = disabledPabRe.exec(content)) !== null) {
-      if (!hasAck) {
+    if (!hasAck && (content.includes('false') || content.includes('False'))) {
+      DISABLED_PAB_RE.lastIndex = 0;
+      let m;
+      while ((m = DISABLED_PAB_RE.exec(content)) !== null) {
         findings.push({
           ruleId: 'AWS_S3_PUBLIC_ACCESS_BLOCK_DISABLED',
           severity: 'P0',
           file: filePath,
-          line: lineNumberAt(content, m.index),
+          line: lineAt(m.index),
           message: `S3 Block Public Access guard explicitly disabled (${m[0]}).`,
           fix: 'Set all four Block Public Access settings (`block_public_acls`, `block_public_policy`, `ignore_public_acls`, `restrict_public_buckets`) to `true`.',
         });
@@ -99,65 +146,77 @@ export function auditAwsCollection(files) {
     }
 
     // 2. Wildcard Principal: "*" Allow in Bucket/Resource Policy without Condition
-    const allowWildcardPrincipalRe = /(?:Effect["']?\s*[:=]\s*["']?Allow["']?[\s\S]{0,300}?Principal["']?\s*[:=]\s*(?:\{[\s\S]{0,80}?AWS["']?\s*[:=]\s*["']\*["'][\s\S]{0,40}?\}|["']\*["'])|Principal["']?\s*[:=]\s*(?:\{[\s\S]{0,80}?AWS["']?\s*[:=]\s*["']\*["'][\s\S]{0,40}?\}|["']\*["'])[\s\S]{0,300}?Effect["']?\s*[:=]\s*["']?Allow["']?)/g;
-    while ((m = allowWildcardPrincipalRe.exec(content)) !== null) {
-      const snippet = content.slice(m.index, m.index + m[0].length + 220);
-      const isTrustPolicy = /AssumeRole/i.test(snippet);
-      const hasCondition = /\bCondition\b|condition\s*\{/i.test(snippet);
-      if (isTrustPolicy) {
-        if (!hasCondition && !hasAck) {
+    if (!hasAck && content.includes('Principal') && content.includes('Allow') && content.includes('*')) {
+      ALLOW_WILDCARD_PRINCIPAL_RE.lastIndex = 0;
+      let m;
+      while ((m = ALLOW_WILDCARD_PRINCIPAL_RE.exec(content)) !== null) {
+        const snippet = content.slice(m.index, m.index + m[0].length + 220);
+        const isTrustPolicy = ASSUME_ROLE_RE.test(snippet);
+        const hasCondition = CONDITION_RE.test(snippet);
+        if (isTrustPolicy) {
+          if (!hasCondition) {
+            findings.push({
+              ruleId: 'AWS_IAM_ASSUME_ROLE_WILDCARD_PRINCIPAL',
+              severity: 'P0',
+              file: filePath,
+              line: lineAt(m.index),
+              message: 'IAM trust policy allows wildcard Principal (`*`) to AssumeRole without ExternalId or aws:PrincipalOrgID condition.',
+              fix: 'Restrict Principal to an explicit AWS account/service ARN and add `sts:ExternalId` or `aws:PrincipalOrgID` conditions.',
+            });
+          }
+        } else if (!hasCondition) {
           findings.push({
-            ruleId: 'AWS_IAM_ASSUME_ROLE_WILDCARD_PRINCIPAL',
+            ruleId: 'AWS_S3_WILDCARD_PRINCIPAL_POLICY',
             severity: 'P0',
             file: filePath,
-            line: lineNumberAt(content, m.index),
-            message: 'IAM trust policy allows wildcard Principal (`*`) to AssumeRole without ExternalId or aws:PrincipalOrgID condition.',
-            fix: 'Restrict Principal to an explicit AWS account/service ARN and add `sts:ExternalId` or `aws:PrincipalOrgID` conditions.',
+            line: lineAt(m.index),
+            message: 'Bucket or resource policy grants `Effect: Allow` to wildcard `Principal: "*"` without a `Condition` block.',
+            fix: 'Scope `Principal` to an explicit IAM role or CloudFront OAC service principal with `AWS:SourceArn` condition.',
           });
         }
-      } else if (!hasCondition && !hasAck) {
-        findings.push({
-          ruleId: 'AWS_S3_WILDCARD_PRINCIPAL_POLICY',
-          severity: 'P0',
-          file: filePath,
-          line: lineNumberAt(content, m.index),
-          message: 'Bucket or resource policy grants `Effect: Allow` to wildcard `Principal: "*"` without a `Condition` block.',
-          fix: 'Scope `Principal` to an explicit IAM role or CloudFront OAC service principal with `AWS:SourceArn` condition.',
-        });
       }
     }
 
     // 5. Overly permissive IAM policy: Action "*" / "iam:*" / "s3:*" on Resource "*"
-    const iamWildcardRe = /(?:Effect["']?\s*[:=]\s*["']?Allow["']?[\s\S]{0,360}?(?:Action|actions)["']?\s*[:=]\s*[\[\s"'\n-]*(?:\*|iam:\*|s3:\*)["'][\s\S]{0,240}?(?:Resource|resources)["']?\s*[:=]\s*[\[\s"'\n-]*\*["']|(?:Action|actions)["']?\s*[:=]\s*[\[\s"'\n-]*(?:\*|iam:\*|s3:\*)["'][\s\S]{0,240}?(?:Resource|resources)["']?\s*[:=]\s*[\[\s"'\n-]*\*["'])/g;
-    while ((m = iamWildcardRe.exec(content)) !== null) {
-      const ctxBefore = content.slice(Math.max(0, m.index - 120), m.index + m[0].length);
-      const isDeny = /Effect["']?\s*[:=]\s*["']?Deny["']?/i.test(ctxBefore);
-      if (!isDeny && !hasAck) {
-        findings.push({
-          ruleId: 'AWS_IAM_ADMIN_STAR_WILDCARD',
-          severity: 'P0',
-          file: filePath,
-          line: lineNumberAt(content, m.index),
-          message: 'Overly permissive IAM statement grants wildcard action (`*`, `iam:*`, or `s3:*`) on `Resource: "*"`.',
-          fix: 'Replace wildcard actions with least-privilege verbs (`s3:GetObject`, `s3:PutObject`) scoped to exact bucket/prefix ARNs.',
-        });
+    if (!hasAck && content.includes('*') && (content.includes('Action') || content.includes('actions'))) {
+      IAM_WILDCARD_RE.lastIndex = 0;
+      let m;
+      while ((m = IAM_WILDCARD_RE.exec(content)) !== null) {
+        const ctxBefore = content.slice(Math.max(0, m.index - 120), m.index + m[0].length);
+        const isDeny = EFFECT_DENY_RE.test(ctxBefore);
+        if (!isDeny) {
+          findings.push({
+            ruleId: 'AWS_IAM_ADMIN_STAR_WILDCARD',
+            severity: 'P0',
+            file: filePath,
+            line: lineAt(m.index),
+            message: 'Overly permissive IAM statement grants wildcard action (`*`, `iam:*`, or `s3:*`) on `Resource: "*"`.',
+            fix: 'Replace wildcard actions with least-privilege verbs (`s3:GetObject`, `s3:PutObject`) scoped to exact bucket/prefix ARNs.',
+          });
+        }
       }
     }
 
     // 4, 7, 8, 9, 10: Bucket-level posture checks (Terraform, CloudFormation, CDK)
     const bucketDefs = [];
     let bm;
-    const tfBucketRe = /resource\s+"aws_s3_bucket"\s+"([^"]+)"/g;
-    while ((bm = tfBucketRe.exec(content)) !== null) {
-      bucketDefs.push({ kind: 'tf', name: bm[1], line: lineNumberAt(content, bm.index), index: bm.index });
+    if (content.includes('aws_s3_bucket')) {
+      TF_BUCKET_RE.lastIndex = 0;
+      while ((bm = TF_BUCKET_RE.exec(content)) !== null) {
+        bucketDefs.push({ kind: 'tf', name: bm[1], line: lineAt(bm.index), index: bm.index });
+      }
     }
-    const cfnBucketRe = /Type\s*:\s*["']?AWS::S3::Bucket(?![A-Za-z])["']?/g;
-    while ((bm = cfnBucketRe.exec(content)) !== null) {
-      bucketDefs.push({ kind: 'cfn', name: 'AWS::S3::Bucket', line: lineNumberAt(content, bm.index), index: bm.index });
+    if (content.includes('AWS::S3::Bucket')) {
+      CFN_BUCKET_RE.lastIndex = 0;
+      while ((bm = CFN_BUCKET_RE.exec(content)) !== null) {
+        bucketDefs.push({ kind: 'cfn', name: 'AWS::S3::Bucket', line: lineAt(bm.index), index: bm.index });
+      }
     }
-    const cdkBucketRe = /\b(?:new\s+s3\.Bucket|s3\.Bucket)\s*\(/g;
-    while ((bm = cdkBucketRe.exec(content)) !== null) {
-      bucketDefs.push({ kind: 'cdk', name: 's3.Bucket', line: lineNumberAt(content, bm.index), index: bm.index });
+    if (content.includes('s3.Bucket')) {
+      CDK_BUCKET_RE.lastIndex = 0;
+      while ((bm = CDK_BUCKET_RE.exec(content)) !== null) {
+        bucketDefs.push({ kind: 'cdk', name: 's3.Bucket', line: lineAt(bm.index), index: bm.index });
+      }
     }
 
     for (const b of bucketDefs) {

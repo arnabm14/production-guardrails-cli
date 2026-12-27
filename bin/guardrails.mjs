@@ -5,7 +5,7 @@
  * No network calls. No external packages.
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,24 +84,43 @@ function printHelp() {
   console.log('  1:1 Architecture:   https://topmate.io/arnab14');
 }
 
-function runAllTests() {
+function runSingleTest(key, t) {
+  return new Promise((resolve) => {
+    const testPath = path.join(ROOT, t.dir, t.test);
+    const child = spawn(process.execPath, [testPath], {
+      cwd: path.join(ROOT, t.dir),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (code) => {
+      resolve({ key, status: code ?? 1, stdout, stderr });
+    });
+    child.on('error', (err) => {
+      resolve({ key, status: 1, stdout, stderr: String(err) });
+    });
+  });
+}
+
+async function runAllTests() {
   let passedTools = 0;
   let failedTools = 0;
   console.log('Running offline unit test suites across all 9 free preflight auditors...\n');
 
-  for (const [key, t] of Object.entries(TOOLS)) {
-    const testPath = path.join(ROOT, t.dir, t.test);
-    const res = spawnSync(process.execPath, [testPath], {
-      cwd: path.join(ROOT, t.dir),
-      encoding: 'utf8',
-    });
+  const results = await Promise.all(
+    Object.entries(TOOLS).map(([key, t]) => runSingleTest(key, t))
+  );
+
+  for (const res of results) {
     if (res.status === 0) {
       passedTools++;
-      const lastLine = (res.stdout || '').trim().split(/\r?\n/).pop() || 'PASS';
-      console.log(`[PASS] ${key.padEnd(18)} ${lastLine}`);
+      const lastLine = res.stdout.trim().split(/\r?\n/).pop() || 'PASS';
+      console.log(`[PASS] ${res.key.padEnd(18)} ${lastLine}`);
     } else {
       failedTools++;
-      console.error(`[FAIL] ${key.padEnd(18)} exit=${res.status}`);
+      console.error(`[FAIL] ${res.key.padEnd(18)} exit=${res.status}`);
       if (res.stdout) console.error(res.stdout);
       if (res.stderr) console.error(res.stderr);
     }
@@ -119,7 +138,7 @@ if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'list') {
 }
 
 if (cmd === 'test') {
-  runAllTests();
+  await runAllTests();
 }
 
 if (cmd === 'run') {

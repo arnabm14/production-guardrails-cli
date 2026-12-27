@@ -157,49 +157,111 @@ def _call_chain_names(node: ast.AST) -> list[str]:
     return names
 
 
+_STRIP_INLINE_COMMENT_RE = re.compile(
+    r"""('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")|#[^\n]*"""
+)
+_TRAIN_ONLY_RE = re.compile(r"\b(train|x_train|tr_|fold_train|is_df|in_sample)\b", re.IGNORECASE)
+_SUMMARY_METRIC_RE = re.compile(
+    r"\b(sharpe|sortino|cagr|vol|annual|metric|stat|score|summary|print|return|report)\b", re.IGNORECASE
+)
+_FEATURE_NORM_RE = re.compile(
+    r"\b(zscore|z_score|norm|scaled|signal|feat|feature|alpha|close|price|df\[)\b", re.IGNORECASE
+)
+_IDENT_RE = re.compile(r"[A-Za-z_]\w*")
+_WINDOW_SCOPES = frozenset(("rolling", "expanding", "ewm", "groupby", "train", "x_train", "is_df"))
+_TICKER_KEYWORDS = ("ticker", "symbol", "universe", "stock", "asset", "constituent")
+_LEAF_AST_TYPES = frozenset(
+    (
+        ast.Name,
+        ast.Constant,
+        ast.Load,
+        ast.Store,
+        ast.Del,
+        ast.Add,
+        ast.Sub,
+        ast.Mult,
+        ast.Div,
+        ast.FloorDiv,
+        ast.Mod,
+        ast.Pow,
+        ast.BitAnd,
+        ast.BitOr,
+        ast.BitXor,
+        ast.LShift,
+        ast.RShift,
+        ast.MatMult,
+        ast.And,
+        ast.Or,
+        ast.Not,
+        ast.Invert,
+        ast.UAdd,
+        ast.USub,
+        ast.Eq,
+        ast.NotEq,
+        ast.Lt,
+        ast.LtE,
+        ast.Gt,
+        ast.GtE,
+        ast.Is,
+        ast.IsNot,
+        ast.In,
+        ast.NotIn,
+        ast.Pass,
+        ast.Break,
+        ast.Continue,
+        ast.Import,
+        ast.ImportFrom,
+        ast.Global,
+        ast.Nonlocal,
+    )
+)
+_NON_COMPOUND_TYPES = _LEAF_AST_TYPES | frozenset((str, int, float, bool, bytes, type(None)))
+
+
 def _code_without_comments_and_strings(source: str) -> str:
-    """Strip Python comments and string literals using AST line/token hygiene for keyword heuristics."""
-    lines = []
-    for line in source.splitlines():
-        # Strip inline comments outside quotes (simple state machine)
-        out = []
-        in_sq = False
-        in_dq = False
-        esc = False
-        for ch in line:
-            if esc:
-                out.append(ch)
-                esc = False
-                continue
-            if ch == "\\":
-                out.append(ch)
-                esc = True
-                continue
-            if ch == "'" and not in_dq:
-                in_sq = not in_sq
-            elif ch == '"' and not in_sq:
-                in_dq = not in_dq
-            elif ch == "#" and not in_sq and not in_dq:
-                break
-            out.append(ch)
-        lines.append("".join(out))
-    return "\n".join(lines)
+    """Strip inline Python # comments outside quotes using C-level regex (fast path when no '#')."""
+    if "#" not in source:
+        return source
+    return _STRIP_INLINE_COMMENT_RE.sub(lambda m: m.group(1) or "", source)
 
 
 def _node_text(source_lines: list[str], node: ast.AST) -> str:
-    ln = getattr(node, "lineno", 1)
-    end_ln = getattr(node, "end_lineno", ln)
+    ln = node.lineno
+    end_ln = node.end_lineno or ln
+    if ln == end_ln:
+        return source_lines[ln - 1].strip()
     return " ".join(source_lines[ln - 1 : end_ln]).strip()
+
+
+_WATCHED_CALL_HEADS = frozenset(
+    (
+        "shift",
+        "roll",
+        "bfill",
+        "backfill",
+        "fillna",
+        "interpolate",
+        "fit_transform",
+        "fit",
+        "rolling",
+        "savgol_filter",
+        "hpfilter",
+        "filtfilt",
+    )
+)
+_BFILL_NAMES = frozenset(("bfill", "backfill"))
+_FIT_NAMES = frozenset(("fit_transform", "fit"))
+_TWO_SIDED_NAMES = frozenset(("savgol_filter", "hpfilter", "filtfilt"))
 
 
 def lint_python_source(source: str, filename: str = "<memory>.py") -> dict[str, Any]:
     raw_lines = source.splitlines()
-    suppressed = _line_suppressions(raw_lines)
+    suppressed = _line_suppressions(raw_lines) if "#" in source else {}
     findings: list[dict[str, Any]] = []
     seen_keys: set[tuple[str, int]] = set()
 
     def add_finding(code: str, lineno: int, message: str, snippet: str = "") -> None:
-        if _is_suppressed(suppressed, lineno, code):
+        if suppressed and _is_suppressed(suppressed, lineno, code):
             return
         key = (code, lineno)
         if key in seen_keys:
@@ -227,184 +289,274 @@ def lint_python_source(source: str, filename: str = "<memory>.py") -> dict[str, 
             "findings": [],
         }
 
-    # Track variables that already hold shifted signals (e.g. pos = signal.shift(1))
+    # Pre-bind locals for tight single-pass AST traversal
+    Assign = ast.Assign
+    Call = ast.Call
+    BinOp = ast.BinOp
+    Attribute = ast.Attribute
+    Name = ast.Name
+    Subscript = ast.Subscript
+    Constant = ast.Constant
+    List = ast.List
+    Tuple = ast.Tuple
+    Mult = ast.Mult
+    Sub = ast.Sub
+    Div = ast.Div
+    AST = ast.AST
+    list_type = list
+    non_compound = _NON_COMPOUND_TYPES
+    watched_heads = _WATCHED_CALL_HEADS
+    n_lines = len(raw_lines)
+    file_has_shift = ".shift(" in source
+
     shifted_vars: set[str] = set()
     scaler_vars: set[str] = set()
-    train_split_line: int | None = None
+    pending_scaler_calls: list[tuple[int, str, list[str], str, str]] = []
+    pending_mult_ops: list[tuple[int, str, str, str]] = []
+    pending_static_universes: list[tuple[int, int, str]] = []
 
-    for idx, line in enumerate(raw_lines, start=1):
-        code_part = line.split("#", 1)[0]
-        if train_split_line is None and OOS_KEYWORDS_RE.search(code_part):
-            train_split_line = idx
+    stack: list[ast.AST] = [tree]
+    stack_pop = stack.pop
+    stack_append = stack.append
 
-    # Pass 1: collect shifted variables and scaler instances
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign):
-            rhs_txt = _node_text(raw_lines, node.value)
-            if SHIFT_LAG_RE.search(rhs_txt):
-                for tgt in node.targets:
-                    if isinstance(tgt, ast.Name):
-                        shifted_vars.add(tgt.id)
-                    elif isinstance(tgt, ast.Subscript) and isinstance(tgt.slice, ast.Constant) and isinstance(tgt.slice.value, str):
-                        shifted_vars.add(tgt.slice.value)
-            if isinstance(node.value, ast.Call):
-                fn_names = _call_chain_names(node.value.func)
-                if any(n in SCALER_NAMES for n in fn_names):
-                    for tgt in node.targets:
-                        if isinstance(tgt, ast.Name):
-                            scaler_vars.add(tgt.id)
+    while stack:
+        node = stack_pop()
+        ntype = type(node)
 
-    # Pass 2: AST checks for P0 leakage patterns
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            ln = getattr(node, "lineno", 1)
-            snip = raw_lines[ln - 1] if 1 <= ln <= len(raw_lines) else ""
-            chain = _call_chain_names(node.func)
-            method = chain[0] if chain else ""
+        if ntype is Call:
+            fn = node.func
+            ft = type(fn)
+            if ft is Attribute:
+                method = fn.attr
+            elif ft is Name:
+                method = fn.id
+            else:
+                method = ""
 
-            # Rule 1: FUTURE_SHIFT_LEAK (.shift(-k), .shift(periods=-k), np.roll(x, -k))
-            if method == "shift":
-                val = _const_number(node.args[0]) if node.args else None
-                for kw in node.keywords:
-                    if kw.arg == "periods":
-                        val = _const_number(kw.value)
-                if val is not None and val < 0:
-                    add_finding(
-                        "FUTURE_SHIFT_LEAK",
-                        ln,
-                        f"Negative .shift({int(val) if val.is_integer() else val}) pulls future bars into the current timestamp.",
-                        snip,
-                    )
-            elif method == "roll" and len(node.args) >= 2:
-                val = _const_number(node.args[1])
-                if val is not None and val < 0:
-                    add_finding(
-                        "FUTURE_SHIFT_LEAK",
-                        ln,
-                        f"Negative np.roll shift ({int(val) if val.is_integer() else val}) leaks future bars backward.",
-                        snip,
-                    )
-
-            # Rule 2: BACKFILL_FUTURE_LEAK (.bfill(), .backfill(), .fillna(method='bfill'), .interpolate())
-            if method in ("bfill", "backfill"):
-                add_finding(
-                    "BACKFILL_FUTURE_LEAK",
-                    ln,
-                    f"Calling .{method}() copies future non-null values backward into earlier timestamps.",
-                    snip,
-                )
-            elif method == "fillna":
-                for kw in node.keywords:
-                    if kw.arg == "method":
-                        mv = _const_str(kw.value)
-                        if mv and mv.lower() in ("bfill", "backfill"):
+            if method in watched_heads:
+                if method == "shift":
+                    val = _const_number(node.args[0]) if node.args else None
+                    for kw in node.keywords:
+                        if kw.arg == "periods":
+                            val = _const_number(kw.value)
+                    if val is not None and val < 0:
+                        ln = node.lineno
+                        snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                        add_finding(
+                            "FUTURE_SHIFT_LEAK",
+                            ln,
+                            f"Negative .shift({int(val) if val.is_integer() else val}) pulls future bars into the current timestamp.",
+                            snip,
+                        )
+                elif method == "roll":
+                    if len(node.args) >= 2:
+                        val = _const_number(node.args[1])
+                        if val is not None and val < 0:
+                            ln = node.lineno
+                            snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
                             add_finding(
-                                "BACKFILL_FUTURE_LEAK",
+                                "FUTURE_SHIFT_LEAK",
                                 ln,
-                                f".fillna(method='{mv}') copies future values backward across missing bars.",
+                                f"Negative np.roll shift ({int(val) if val.is_integer() else val}) leaks future bars backward.",
                                 snip,
                             )
-            elif method == "interpolate":
-                add_finding(
-                    "BACKFILL_FUTURE_LEAK",
-                    ln,
-                    ".interpolate() uses future endpoints to fill earlier missing bars (look-ahead leak).",
-                    snip,
-                )
-
-            # Rule 3: GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT
-            if method in ("fit_transform", "fit"):
-                # Flag if fitting on a full dataframe/X/features before split or on scaler_vars/Scaler()
-                is_scaler = any(n in SCALER_NAMES for n in chain) or any(n in scaler_vars for n in chain)
-                if is_scaler:
-                    arg_txt = " ".join(_node_text(raw_lines, a) for a in node.args)
-                    looks_train_only = bool(re.search(r"\b(train|x_train|tr_|fold_train|is_df|in_sample)\b", arg_txt, re.IGNORECASE))
-                    if not looks_train_only:
-                        add_finding(
-                            "GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT",
-                            ln,
-                            f"Scaler .{method}() called on unsplit dataset ({arg_txt or 'full series'}) instead of train-only fold.",
-                            snip,
-                        )
-
-            # Rule 5: CENTERED_ROLLING_WINDOW_LEAK
-            if method == "rolling":
-                for kw in node.keywords:
-                    if kw.arg == "center" and _const_bool(kw.value) is True:
-                        add_finding(
-                            "CENTERED_ROLLING_WINDOW_LEAK",
-                            ln,
-                            ".rolling(..., center=True) uses future bars to compute the current bar average.",
-                            snip,
-                        )
-            elif method in ("savgol_filter", "hpfilter", "filtfilt"):
-                add_finding(
-                    "CENTERED_ROLLING_WINDOW_LEAK",
-                    ln,
-                    f"Two-sided filter {method}() uses future observations and leaks future trend into past bars.",
-                    snip,
-                )
-
-        # Rule 3b: Full-series z-score / normalization: (x - x.mean()) / x.std() without rolling/expanding
-        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Sub, ast.Div)):
-            ln = getattr(node, "lineno", 1)
-            snip = raw_lines[ln - 1] if 1 <= ln <= len(raw_lines) else ""
-            # Check if RHS or LHS calls .mean() / .std() / .max() / .min() directly on a series/dataframe
-            for sub in (node.left, node.right):
-                if isinstance(sub, ast.Call):
-                    ch = _call_chain_names(sub.func)
-                    if ch and ch[0] in GLOBAL_STAT_FUNCS:
-                        if not any(w in ch for w in ("rolling", "expanding", "ewm", "groupby", "train", "x_train", "is_df")):
-                            # Ignore scalar performance summary lines like sharpe = ret.mean() / ret.std()
-                            if not re.search(r"\b(sharpe|sortino|cagr|vol|annual|metric|stat|score|summary|print|return|report)\b", snip, re.IGNORECASE):
-                                if re.search(r"\b(zscore|z_score|norm|scaled|signal|feat|feature|alpha|close|price|df\[)\b", snip, re.IGNORECASE):
-                                    add_finding(
-                                        "GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT",
-                                        ln,
-                                        f"Unwindowed full-series .{ch[0]}() used in feature/signal normalization (use .rolling() or .expanding() instead).",
-                                        snip,
-                                    )
-
-        # Rule 4: SAME_BAR_CLOSE_EXECUTION_LEAK (signal * returns without .shift(1))
-        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
-            ln = getattr(node, "lineno", 1)
-            snip = raw_lines[ln - 1] if 1 <= ln <= len(raw_lines) else ""
-            left_txt = _node_text(raw_lines, node.left)
-            right_txt = _node_text(raw_lines, node.right)
-            has_sig_l = bool(SIGNAL_TOKEN_RE.search(left_txt))
-            has_ret_r = bool(RET_TOKEN_RE.search(right_txt))
-            has_sig_r = bool(SIGNAL_TOKEN_RE.search(right_txt))
-            has_ret_l = bool(RET_TOKEN_RE.search(left_txt))
-            if (has_sig_l and has_ret_r) or (has_sig_r and has_ret_l):
-                sig_expr = left_txt if has_sig_l else right_txt
-                has_inline_shift = bool(SHIFT_LAG_RE.search(sig_expr))
-                uses_shifted_var = any(re.search(rf"\b{re.escape(v)}\b", sig_expr) for v in shifted_vars)
-                if not has_inline_shift and not uses_shifted_var:
+                elif method in _BFILL_NAMES:
+                    ln = node.lineno
+                    snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
                     add_finding(
-                        "SAME_BAR_CLOSE_EXECUTION_LEAK",
+                        "BACKFILL_FUTURE_LEAK",
                         ln,
-                        "Signal/position multiplied directly by current-bar returns without .shift(1) execution lag.",
+                        f"Calling .{method}() copies future non-null values backward into earlier timestamps.",
+                        snip,
+                    )
+                elif method == "fillna":
+                    for kw in node.keywords:
+                        if kw.arg == "method":
+                            mv = _const_str(kw.value)
+                            if mv and mv.lower() in _BFILL_NAMES:
+                                ln = node.lineno
+                                snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                                add_finding(
+                                    "BACKFILL_FUTURE_LEAK",
+                                    ln,
+                                    f".fillna(method='{mv}') copies future values backward across missing bars.",
+                                    snip,
+                                )
+                elif method == "interpolate":
+                    ln = node.lineno
+                    snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                    add_finding(
+                        "BACKFILL_FUTURE_LEAK",
+                        ln,
+                        ".interpolate() uses future endpoints to fill earlier missing bars (look-ahead leak).",
+                        snip,
+                    )
+                elif method in _FIT_NAMES:
+                    chain = _call_chain_names(fn)
+                    ln = node.lineno
+                    snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                    arg_txt = " ".join(_node_text(raw_lines, a) for a in node.args)
+                    if any(n in SCALER_NAMES for n in chain):
+                        if not _TRAIN_ONLY_RE.search(arg_txt):
+                            add_finding(
+                                "GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT",
+                                ln,
+                                f"Scaler .{method}() called on unsplit dataset ({arg_txt or 'full series'}) instead of train-only fold.",
+                                snip,
+                            )
+                    else:
+                        pending_scaler_calls.append((ln, method, chain, arg_txt, snip))
+                elif method == "rolling":
+                    for kw in node.keywords:
+                        if kw.arg == "center" and _const_bool(kw.value) is True:
+                            ln = node.lineno
+                            snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                            add_finding(
+                                "CENTERED_ROLLING_WINDOW_LEAK",
+                                ln,
+                                ".rolling(..., center=True) uses future bars to compute the current bar average.",
+                                snip,
+                            )
+                elif method in _TWO_SIDED_NAMES:
+                    ln = node.lineno
+                    snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                    add_finding(
+                        "CENTERED_ROLLING_WINDOW_LEAK",
+                        ln,
+                        f"Two-sided filter {method}() uses future observations and leaks future trend into past bars.",
                         snip,
                     )
 
-        # Rule 7: SURVIVORSHIP_BIAS_STATIC_UNIVERSE (static list >= 3 uppercase ticker strings)
-        if isinstance(node, ast.Assign):
-            ln = getattr(node, "lineno", 1)
-            snip = raw_lines[ln - 1] if 1 <= ln <= len(raw_lines) else ""
-            if isinstance(node.value, (ast.List, ast.Tuple)) and len(node.value.elts) >= 3:
-                tgt_names = [t.id.lower() for t in node.targets if isinstance(t, ast.Name)]
-                if any(k in t for t in tgt_names for k in ("ticker", "symbol", "universe", "stock", "asset", "constituent")):
-                    str_elts = [e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
-                    if len(str_elts) >= 3 and not PIT_KEYWORDS_RE.search(_code_without_comments_and_strings(source)):
-                        add_finding(
-                            "SURVIVORSHIP_BIAS_STATIC_UNIVERSE",
-                            ln,
-                            f"Static hardcoded universe ({len(str_elts)} tickers) with no delisted or point-in-time constituent handling.",
-                            snip,
-                        )
+        elif ntype is Assign:
+            val_node = node.value
+            val_type = type(val_node)
+            if file_has_shift:
+                rhs_txt = _node_text(raw_lines, val_node)
+                if ".shift(" in rhs_txt and SHIFT_LAG_RE.search(rhs_txt):
+                    for tgt in node.targets:
+                        tt = type(tgt)
+                        if tt is Name:
+                            shifted_vars.add(tgt.id)
+                        elif tt is Subscript and type(tgt.slice) is Constant and type(tgt.slice.value) is str:
+                            shifted_vars.add(tgt.slice.value)
+            if val_type is Call:
+                vfn = val_node.func
+                vft = type(vfn)
+                vhead = vfn.id if vft is Name else (vfn.attr if vft is Attribute else "")
+                if vhead in SCALER_NAMES:
+                    for tgt in node.targets:
+                        if type(tgt) is Name:
+                            scaler_vars.add(tgt.id)
+                elif vft is not Name and vft is not Attribute:
+                    fn_names = _call_chain_names(vfn)
+                    if any(n in SCALER_NAMES for n in fn_names):
+                        for tgt in node.targets:
+                            if type(tgt) is Name:
+                                scaler_vars.add(tgt.id)
+            elif (val_type is List or val_type is Tuple) and len(val_node.elts) >= 3:
+                tgt_names = [t.id.lower() for t in node.targets if type(t) is Name]
+                if any(k in t for t in tgt_names for k in _TICKER_KEYWORDS):
+                    str_count = sum(1 for e in val_node.elts if type(e) is Constant and type(e.value) is str)
+                    if str_count >= 3:
+                        ln = node.lineno
+                        snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                        pending_static_universes.append((ln, str_count, snip))
 
-    # File-level P1 realism gates (use comment-stripped code so '# TODO: add slippage' never bypasses)
+        elif ntype is BinOp:
+            op_type = type(node.op)
+            if op_type is Sub or op_type is Div:
+                left_n = node.left
+                right_n = node.right
+                if type(left_n) is Call or type(right_n) is Call:
+                    ln = node.lineno
+                    snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                    for sub in (left_n, right_n):
+                        if type(sub) is Call:
+                            sfn = sub.func
+                            shead = sfn.attr if type(sfn) is Attribute else (sfn.id if type(sfn) is Name else "")
+                            if shead in GLOBAL_STAT_FUNCS:
+                                ch = _call_chain_names(sfn)
+                                if _WINDOW_SCOPES.isdisjoint(ch):
+                                    if not _SUMMARY_METRIC_RE.search(snip) and _FEATURE_NORM_RE.search(snip):
+                                        add_finding(
+                                            "GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT",
+                                            ln,
+                                            f"Unwindowed full-series .{shead}() used in feature/signal normalization (use .rolling() or .expanding() instead).",
+                                            snip,
+                                        )
+            elif op_type is Mult:
+                left_n = node.left
+                right_n = node.right
+                l_ln = left_n.lineno
+                l_end = left_n.end_lineno or l_ln
+                r_ln = right_n.lineno
+                r_end = right_n.end_lineno or r_ln
+                if l_ln == l_end == r_ln == r_end:
+                    # Both operands on the same line: run regexes ONCE instead of 4x
+                    same_txt = raw_lines[l_ln - 1].strip()
+                    if SIGNAL_TOKEN_RE.search(same_txt) and RET_TOKEN_RE.search(same_txt):
+                        if not (file_has_shift and SHIFT_LAG_RE.search(same_txt)):
+                            ln = node.lineno
+                            snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                            pending_mult_ops.append((ln, same_txt, snip, filename))
+                else:
+                    left_txt = _node_text(raw_lines, left_n)
+                    right_txt = _node_text(raw_lines, right_n)
+                    has_sig_l = bool(SIGNAL_TOKEN_RE.search(left_txt))
+                    has_ret_r = bool(RET_TOKEN_RE.search(right_txt))
+                    has_sig_r = bool(SIGNAL_TOKEN_RE.search(right_txt))
+                    has_ret_l = bool(RET_TOKEN_RE.search(left_txt))
+                    if (has_sig_l and has_ret_r) or (has_sig_r and has_ret_l):
+                        sig_expr = left_txt if has_sig_l else right_txt
+                        if not (file_has_shift and SHIFT_LAG_RE.search(sig_expr)):
+                            ln = node.lineno
+                            snip = raw_lines[ln - 1] if 1 <= ln <= n_lines else ""
+                            pending_mult_ops.append((ln, sig_expr, snip, filename))
+
+        # Push only non-leaf AST children directly from __dict__.values()
+        for val in node.__dict__.values():
+            vt = type(val)
+            if vt is list_type:
+                for item in val:
+                    it = type(item)
+                    if it not in non_compound and isinstance(item, AST):
+                        stack_append(item)
+            elif vt not in non_compound and isinstance(val, AST):
+                stack_append(val)
+
+    # Resolve deferred variable-dependent checks after single AST pass
+    if pending_scaler_calls and scaler_vars:
+        for ln, method, chain, arg_txt, snip in pending_scaler_calls:
+            if not scaler_vars.isdisjoint(chain) and not _TRAIN_ONLY_RE.search(arg_txt):
+                add_finding(
+                    "GLOBAL_SCALER_OR_STATS_BEFORE_SPLIT",
+                    ln,
+                    f"Scaler .{method}() called on unsplit dataset ({arg_txt or 'full series'}) instead of train-only fold.",
+                    snip,
+                )
+
+    if pending_mult_ops:
+        for ln, sig_expr, snip, _ in pending_mult_ops:
+            if not shifted_vars or shifted_vars.isdisjoint(_IDENT_RE.findall(sig_expr)):
+                add_finding(
+                    "SAME_BAR_CLOSE_EXECUTION_LEAK",
+                    ln,
+                    "Signal/position multiplied directly by current-bar returns without .shift(1) execution lag.",
+                    snip,
+                )
+
+    # File-level comment-stripped code computed ONCE per file
     stripped_code = _code_without_comments_and_strings(source)
+
+    if pending_static_universes and not PIT_KEYWORDS_RE.search(stripped_code):
+        for ln, str_count, snip in pending_static_universes:
+            add_finding(
+                "SURVIVORSHIP_BIAS_STATIC_UNIVERSE",
+                ln,
+                f"Static hardcoded universe ({str_count} tickers) with no delisted or point-in-time constituent handling.",
+                snip,
+            )
+
     is_backtest_file = bool(BACKTEST_CONTEXT_RE.search(stripped_code))
     if is_backtest_file:
         if not COST_KEYWORDS_RE.search(stripped_code):
