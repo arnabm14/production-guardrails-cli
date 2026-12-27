@@ -7,6 +7,8 @@
 - **Deterministic CI gates:** Every tool outputs human-readable reports or structured JSON with `--fail-on-p0` exit codes and ships its own offline unit test suite.
 - **1-Click Edge Downloads & 0%-Fee Pro Kits:** Hosted directly on Cloudflare at [upidrop-store.pages.dev](https://upidrop-store.pages.dev/).
 
+> **Try all 6 static scanners live in your browser (zero install, zero upload):** https://upidrop-store.pages.dev/playground
+
 ---
 
 ## Quick Start
