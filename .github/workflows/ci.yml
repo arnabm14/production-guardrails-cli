@@ -1,0 +1,32 @@
+name: Offline Guardrails CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run all 9 Node.js offline preflight test suites
+        run: node bin/guardrails.mjs test
+
+      - name: Run Python parity test suites (Quant Backtest + Single-Cell QC)
+        run: |
+          python tools/backtest-lookahead-leakage-linter/scripts/test_lint_backtest_leakage.py
+          python tools/single-cell-anndata-qc-preflight/scripts/test_preflight.py

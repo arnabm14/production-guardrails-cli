@@ -1,0 +1,35 @@
+{
+  "name": "production-guardrails-cli",
+  "version": "1.0.0",
+  "description": "Zero-dependency offline preflight CLI suite for AWS S3/IAM, Terraform FinOps, Cloudflare Workers/D1, GitHub Actions/Docker, Next.js env secrets, PySpark, LLM token/retry spend, quant backtests, and single-cell genomics.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Arnab Mondal (ZeroStack Studio)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arnabm14/production-guardrails-cli.git"
+  },
+  "bin": {
+    "production-guardrails": "./bin/guardrails.mjs"
+  },
+  "scripts": {
+    "list": "node bin/guardrails.mjs list",
+    "test": "node bin/guardrails.mjs test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "devsecops",
+    "finops",
+    "terraform",
+    "aws",
+    "nextjs",
+    "cloudflare-workers",
+    "pyspark",
+    "github-actions",
+    "backtesting",
+    "preflight",
+    "cli"
+  ]
+}
