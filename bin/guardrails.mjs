@@ -80,8 +80,7 @@ function printHelp() {
     console.log(`  ${key.padEnd(18)} ${t.summary}`);
   }
   console.log('\nPro Production Guardrails (Postgres, Kubernetes, BigQuery, dbt, Supabase RLS, Stripe, Next.js RSC, Quant Risk):');
-  console.log('  Global (Agensi.io): https://www.agensi.io/creators/arnab-mondal');
-  console.log('  India Direct UPI:   https://upidrop-store.pages.dev/');
+  console.log('  0%-Fee Storefront:  https://upidrop-store.pages.dev/');
   console.log('  1:1 Architecture:   https://topmate.io/arnab14');
 }
 
